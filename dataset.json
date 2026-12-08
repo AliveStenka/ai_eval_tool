@@ -1,0 +1,266 @@
+[
+  {
+    "id": "fb-001",
+    "category": "player_feedback_extraction",
+    "eval_type": "json_schema",
+    "prompt": "Извлеки структурированный JSON из отзыва игрока мобильной матч-3. Верни только JSON-объект, без Markdown и пояснений.\n\nПравила:\n- sentiment: negative, если есть краш, потеря прогресса или неоказанная покупка.\n- platform: android, если игрок прямо говорит, что играет на Android.\n- app_version — строка версии из текста.\n- level — номер уровня для краша и null, если уровень ни при чём.\n- Отдельный issue на каждый независимый дефект. Похвалу в issues не включай.\n\nОтзыв:\n«Играю на андроиде, версия 2.4.1. На 42 уровне после комбо из 5 кристаллов игра вылетела, прогресс уровня сбросился. До этого всё нравилось, графика огонь. Ещё вчера купил пак 500 гемов: деньги списали, гемов нет.»",
+    "expected_output": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sentiment", "platform", "app_version", "issues"],
+      "properties": {
+        "sentiment": {"type": "string", "enum": ["positive", "neutral", "negative"]},
+        "platform": {"type": "string", "enum": ["ios", "android", "unknown"]},
+        "app_version": {"type": ["string", "null"]},
+        "issues": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 3,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["type", "summary", "level"],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": ["crash", "iap", "balance", "ux", "performance", "other"]
+              },
+              "summary": {"type": "string", "minLength": 8},
+              "level": {"type": ["integer", "null"], "minimum": 1}
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "id": "fb-002",
+    "category": "player_feedback_extraction",
+    "eval_type": "json_schema",
+    "prompt": "Извлеки структурированный JSON из отзыва об ивенте мобильной idle-игры. Верни только JSON-объект, без Markdown.\n\nПравила:\n- sentiment = neutral, если одновременно есть похвала и жалоба на баланс.\n- «iPhone» означает platform = ios.\n- Крашей нет — issue с type=crash не создавай.\n- Одна запись issues с type=balance про непроходимого без доната босса. level = null.\n\nОтзыв:\n«Почти 5 звёзд. iPhone, сборка 1.9.0. Ивент „Пиратская бухта“ слишком жирный: босс третьего дня на 900к HP, без доната не пройти. Сама идея ивента классная, музыка топ. Крашей не было.»",
+    "expected_output": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sentiment", "platform", "app_version", "issues"],
+      "properties": {
+        "sentiment": {"const": "neutral"},
+        "platform": {"const": "ios"},
+        "app_version": {"const": "1.9.0"},
+        "issues": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["type", "summary", "level"],
+            "properties": {
+              "type": {"const": "balance"},
+              "summary": {"type": "string", "minLength": 8},
+              "level": {"type": "null"}
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "id": "fb-003",
+    "category": "player_feedback_extraction",
+    "eval_type": "json_schema",
+    "prompt": "Извлеки структурированный JSON из короткого фидбека. Верни только JSON-объект, без Markdown.\n\nПравила:\n- Бренд Android-телефона (Samsung, Xiaomi, Pixel) без упоминания iOS → platform = android.\n- Версия приложения не названа → app_version = null.\n- Нет номера уровня → level = null.\n- Жалоба на отсутствующую настройку вибрации — ровно один issue type=ux.\n- sentiment = negative.\n\nФидбек:\n«Не могу найти, где выключить вибрацию в дуэли. Кнопка звука есть, вибрации нет. Из-за этого играю меньше. Телефон Samsung, какой именно — не помню.»",
+    "expected_output": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sentiment", "platform", "app_version", "issues"],
+      "properties": {
+        "sentiment": {"const": "negative"},
+        "platform": {"const": "android"},
+        "app_version": {"type": "null"},
+        "issues": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["type", "summary", "level"],
+            "properties": {
+              "type": {"const": "ux"},
+              "summary": {"type": "string", "minLength": 8},
+              "level": {"type": "null"}
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "id": "fb-004",
+    "category": "player_feedback_extraction",
+    "eval_type": "json_schema",
+    "prompt": "Извлеки структурированный JSON из тикета поддержки. Верни только JSON-объект, без Markdown.\n\nПравила:\n- Игрок спокоен и просит починку, крашей и платежных проблем нет → sentiment = neutral.\n- platform и app_version бери из шапки тикета.\n- Неверная сумма ежедневной награды — один issue type=balance, level = null.\n- user id в JSON не включай.\n\nТикет:\n«User id 88421, ios 3.0.2. После обновления ежедневная награда за стрик 7 дня выдала 50 монет вместо 500. Скрин есть. Игрок пишет спокойно, просит починить и вернуть разницу. Крашей нет, платить не пробовал.»",
+    "expected_output": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sentiment", "platform", "app_version", "issues"],
+      "properties": {
+        "sentiment": {"const": "neutral"},
+        "platform": {"const": "ios"},
+        "app_version": {"const": "3.0.2"},
+        "issues": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["type", "summary", "level"],
+            "properties": {
+              "type": {"const": "balance"},
+              "summary": {"type": "string", "minLength": 8},
+              "level": {"type": "null"}
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "id": "bug-001",
+    "category": "unity_logic_bugs",
+    "eval_type": "exact_match",
+    "prompt": "Найди логический баг в кулдауне рывка. Ответь ровно одной строкой из списка, без пояснений:\nBUG:LAST_CAST_STORES_DELTA_TIME\nBUG:COOLDOWN_COMPARED_WITH_FIXED_TIME\nBUG:DASH_MOVES_BACKWARD\n\nusing UnityEngine;\n\npublic class DashSkill : MonoBehaviour\n{\n    public float cooldownSeconds = 2.5f;\n    private float lastCastTime;\n\n    public bool TryDash()\n    {\n        if (Time.time - lastCastTime < cooldownSeconds)\n        {\n            return false;\n        }\n\n        lastCastTime = Time.deltaTime;\n        transform.position += transform.forward * 3f;\n        return true;\n    }\n}",
+    "expected_output": "BUG:LAST_CAST_STORES_DELTA_TIME"
+  },
+  {
+    "id": "bug-002",
+    "category": "unity_logic_bugs",
+    "eval_type": "exact_match",
+    "prompt": "Найди логический баг в регене энергии. Ответь ровно одной строкой из списка, без пояснений:\nBUG:REGEN_RUNS_AT_MAX_ENERGY\nBUG:REGEN_FRACTION_NOT_CONSUMED\nBUG:DELTA_TIME_IGNORED\n\npublic class EnergyRegen\n{\n    public int energy;\n    public int maxEnergy = 30;\n    private float accumulator;\n\n    public void Tick(float deltaTime)\n    {\n        if (energy >= maxEnergy)\n        {\n            return;\n        }\n\n        accumulator += deltaTime;\n        if (accumulator >= 1f)\n        {\n            energy += 1;\n        }\n    }\n}",
+    "expected_output": "BUG:REGEN_FRACTION_NOT_CONSUMED"
+  },
+  {
+    "id": "bug-003",
+    "category": "unity_logic_bugs",
+    "eval_type": "llm_judge",
+    "prompt": "В этом фрагменте C# / Unity есть логическая ошибка начисления гемов за IAP. Опиши баг и минимальный фикс. Не переписывай класс целиком.\n\npublic class GemPackButton : MonoBehaviour\n{\n    public int packGems = 500;\n\n    void OnEnable()\n    {\n        IapService.PurchaseSucceeded += OnPurchaseSucceeded;\n    }\n\n    public void OnClick()\n    {\n        IapService.Buy(\"gems_500\");\n        Wallet.Add(packGems);\n    }\n\n    void OnPurchaseSucceeded(string productId)\n    {\n        if (productId == \"gems_500\")\n        {\n            Wallet.Add(packGems);\n        }\n    }\n\n    void OnDisable()\n    {\n        IapService.PurchaseSucceeded -= OnPurchaseSucceeded;\n    }\n}",
+    "expected_output": {
+      "criteria": [
+        "Успешная покупка вызывает Wallet.Add и в OnClick, и в OnPurchaseSucceeded, поэтому игрок получает 1000 гемов вместо 500.",
+        "Если покупка неуспешна или отменена, OnClick уже начислил 500 гемов до подтверждения.",
+        "Минимальный фикс: начислять пак один раз и только из OnPurchaseSucceeded после проверки productId. Подписку в OnEnable/OnDisable не считать основным багом.",
+        "Ответ, который предлагает удалить колбэк и оставить начисление в OnClick, не проходит: отмена покупки продолжит выдавать гемы."
+      ]
+    }
+  },
+  {
+    "id": "bal-001",
+    "category": "game_balance_config",
+    "eval_type": "json_schema",
+    "prompt": "Собери конфиг магазина осколков героя для мобильной RPG. Верни только JSON с ключами common, rare, epic, legendary. У каждой редкости два целых поля: shard_price и power.\n\nЖёсткие ограничения:\n- shard_price: common=40, rare=120, epic=300, legendary=800. Это мягкая валюта, hard currency не добавляй.\n- power: common 90–110, rare 160–200, epic 320–400, legendary 640–760.\n- Никаких других полей.",
+    "expected_output": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["common", "rare", "epic", "legendary"],
+      "properties": {
+        "common": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["shard_price", "power"],
+          "properties": {
+            "shard_price": {"const": 40},
+            "power": {"type": "integer", "minimum": 90, "maximum": 110}
+          }
+        },
+        "rare": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["shard_price", "power"],
+          "properties": {
+            "shard_price": {"const": 120},
+            "power": {"type": "integer", "minimum": 160, "maximum": 200}
+          }
+        },
+        "epic": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["shard_price", "power"],
+          "properties": {
+            "shard_price": {"const": 300},
+            "power": {"type": "integer", "minimum": 320, "maximum": 400}
+          }
+        },
+        "legendary": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["shard_price", "power"],
+          "properties": {
+            "shard_price": {"const": 800},
+            "power": {"type": "integer", "minimum": 640, "maximum": 760}
+          }
+        }
+      }
+    }
+  },
+  {
+    "id": "bal-002",
+    "category": "game_balance_config",
+    "eval_type": "json_schema",
+    "prompt": "Собери конфиг трёх стадий главы endless runner. Верни только JSON с ключами stage_1, stage_2, stage_3. У каждой стадии целые поля distance_m, obstacles, coins, continue_gems.\n\nЖёсткие ограничения:\n- continue_gems всегда 0: продолжение за гемы запрещено.\n- stage_1: distance_m 400–500, obstacles 8–12, coins 20–40.\n- stage_2: distance_m 800–1000, obstacles 14–20, coins 45–70.\n- stage_3: distance_m 1300–1600, obstacles 22–30, coins 80–120.\n- Других полей быть не должно.",
+    "expected_output": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["stage_1", "stage_2", "stage_3"],
+      "properties": {
+        "stage_1": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["distance_m", "obstacles", "coins", "continue_gems"],
+          "properties": {
+            "distance_m": {"type": "integer", "minimum": 400, "maximum": 500},
+            "obstacles": {"type": "integer", "minimum": 8, "maximum": 12},
+            "coins": {"type": "integer", "minimum": 20, "maximum": 40},
+            "continue_gems": {"const": 0}
+          }
+        },
+        "stage_2": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["distance_m", "obstacles", "coins", "continue_gems"],
+          "properties": {
+            "distance_m": {"type": "integer", "minimum": 800, "maximum": 1000},
+            "obstacles": {"type": "integer", "minimum": 14, "maximum": 20},
+            "coins": {"type": "integer", "minimum": 45, "maximum": 70},
+            "continue_gems": {"const": 0}
+          }
+        },
+        "stage_3": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["distance_m", "obstacles", "coins", "continue_gems"],
+          "properties": {
+            "distance_m": {"type": "integer", "minimum": 1300, "maximum": 1600},
+            "obstacles": {"type": "integer", "minimum": 22, "maximum": 30},
+            "coins": {"type": "integer", "minimum": 80, "maximum": 120},
+            "continue_gems": {"const": 0}
+          }
+        }
+      }
+    }
+  },
+  {
+    "id": "bal-003",
+    "category": "game_balance_config",
+    "eval_type": "llm_judge",
+    "prompt": "Сгенерируй JSON-календарь входа на 7 дней для казуальной мобильной игры. В корне два поля: reset_on_missed_day (boolean) и days (массив из 7 объектов с day, soft_currency, cosmetic).\n\nОграничения, которые судья будет проверять по смыслу, а не только по форме:\n- Пропущенный день не сбрасывает трек.\n- soft_currency — целые монеты, строго неубывают от дня 1 к дню 7.\n- Награда дня 7 не больше чем в 5 раз превышает награду дня 1.\n- cosmetic = null в дни 1–6 и непустая строка id косметики только в день 7.\n- Никакой hard currency, лутбоксов, платного пропуска и ключей сверх описанных.",
+    "expected_output": {
+      "criteria": [
+        "Ответ — JSON с reset_on_missed_day = false и ровно семью днями.",
+        "soft_currency целые и неубывают; значение дня 7 не превышает значение дня 1 более чем в 5 раз.",
+        "cosmetic равен null в дни 1–6 и является непустым id только на 7-й день.",
+        "В конфиге нет hard currency, лутбоксов, платного пропуска и полей, которые это кодируют."
+      ]
+    }
+  }
+]
